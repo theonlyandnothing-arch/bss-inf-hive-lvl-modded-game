@@ -1,0 +1,804 @@
+--[[
+    BSS All-in-One Mobile Script
+    Version: 2.0
+    Author: Community Script
+    Features: Auto Farm, Auto Collect, Auto Abilities, Mobile GUI
+    
+
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+-- Anti-detection wait
+wait(1)
+
+local LocalPlayer = Players.LocalPlayer
+local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+local HumanoidRootPart = Character:WaitForChild("HumanoidRootPart")
+
+-- Check if already loaded
+if _G.BSSScriptLoaded then
+    warn("Script already loaded!")
+    return
+end
+_G.BSSScriptLoaded = true
+
+-- ========================================
+-- CONFIGURATION
+-- ========================================
+local Config = {
+    AutoFarm = false,
+    AutoCollect = true,
+    AutoQuest = false,
+    AutoBoss = false,
+    AutoAbilities = false,
+    AutoConvert = false,
+    AutoDispenser = false,
+    WalkSpeed = 50,
+    JumpPower = 50,
+    FarmTime = 30,
+    AbilityCooldown = 0.5,
+    CollectDistance = 100,
+    FarmFields = {
+        "Sunflower Field",
+        "Dandelion Field",
+        "Mushroom Field",
+        "Blue Flower Field",
+        "Clover Field",
+        "Spider Field",
+        "Strawberry Field",
+        "Bamboo Field"
+    }
+}
+
+-- ========================================
+-- FIELD & BOSS POSITIONS
+-- ========================================
+local FieldPositions = {
+    ["Sunflower Field"] = CFrame.new(-200, 4, 150),
+    ["Dandelion Field"] = CFrame.new(-30, 4, 225),
+    ["Mushroom Field"] = CFrame.new(-93, 4, 116),
+    ["Blue Flower Field"] = CFrame.new(113, 4, 88),
+    ["Clover Field"] = CFrame.new(174, 34, 189),
+    ["Spider Field"] = CFrame.new(-57, 20, -6),
+    ["Strawberry Field"] = CFrame.new(-169, 20, -3),
+    ["Bamboo Field"] = CFrame.new(93, 20, -25),
+    ["Pineapple Patch"] = CFrame.new(262, 68, -201),
+    ["Rose Field"] = CFrame.new(-322, 20, 124),
+    ["Pine Tree Forest"] = CFrame.new(-318, 68, -150),
+    ["Cactus Field"] = CFrame.new(-194, 68, -107),
+    ["Pumpkin Patch"] = CFrame.new(-194, 68, -182),
+    ["Coconut Field"] = CFrame.new(-255, 72, 459),
+    ["Mountain Top Field"] = CFrame.new(76, 176, -191),
+    ["Pepper Patch"] = CFrame.new(-486, 124, 517),
+    ["Stump Field"] = CFrame.new(439, 97, -25)
+}
+
+local BossPositions = {
+    ["Tunnel Bear"] = CFrame.new(488, 6, -46),
+    ["King Beetle"] = CFrame.new(218, 3, 140),
+    ["Stick Bug"] = CFrame.new(-136, 32, 195),
+    ["Werewolf"] = CFrame.new(-85, 2, -234),
+    ["Commando Chick"] = CFrame.new(190, 33, 93)
+}
+
+local ImportantLocations = {
+    ["Hive"] = CFrame.new(0, 3, 100),
+    ["Shop"] = CFrame.new(-136, 4, 243),
+    ["Pro Shop"] = CFrame.new(-136, 4, 243),
+    ["Treat Shop"] = CFrame.new(-228, 5, 89),
+    ["Red HQ"] = CFrame.new(-296, 21, 440),
+    ["Blue HQ"] = CFrame.new(292, 5, 100),
+    ["Mountain Top Shop"] = CFrame.new(-12, 175, -186)
+}
+
+-- ========================================
+-- UTILITY FUNCTIONS
+-- ========================================
+
+local function Notify(title, text, duration)
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = title;
+        Text = text;
+        Duration = duration or 5;
+    })
+end
+
+local function SetSpeed()
+    pcall(function()
+        local Humanoid = Character:FindFirstChild("Humanoid")
+        if Humanoid then
+            Humanoid.WalkSpeed = Config.WalkSpeed
+            Humanoid.JumpPower = Config.JumpPower
+        end
+    end)
+end
+
+local function TeleportTo(cframe)
+    pcall(function()
+        if HumanoidRootPart and cframe then
+            HumanoidRootPart.CFrame = cframe
+            wait(0.5)
+        end
+    end)
+end
+
+local function CollectTokens()
+    pcall(function()
+        if not Config.AutoCollect then return end
+        
+        for _, token in pairs(game.Workspace.Collectibles:GetChildren()) do
+            if token and (token:IsA("Part") or token:IsA("MeshPart")) then
+                local distance = (HumanoidRootPart.Position - token.Position).Magnitude
+                if distance < Config.CollectDistance then
+                    if firetouchinterest then
+                        firetouchinterest(HumanoidRootPart, token, 0)
+                        firetouchinterest(HumanoidRootPart, token, 1)
+                    else
+                        HumanoidRootPart.CFrame = token.CFrame
+                    end
+                    wait(0.05)
+                end
+            end
+        end
+    end)
+end
+
+local function DeployBees()
+    pcall(function()
+        for i = 1, 15 do
+            game:GetService("ReplicatedStorage").Events.ToolCollect:FireServer()
+            wait(0.1)
+        end
+    end)
+end
+
+local function FarmField(fieldName)
+    if not Config.AutoFarm then return end
+    
+    pcall(function()
+        local fieldPos = FieldPositions[fieldName]
+        if not fieldPos then return end
+        
+        TeleportTo(fieldPos)
+        wait(1)
+        
+        DeployBees()
+        
+        local startTime = tick()
+        while tick() - startTime < Config.FarmTime and Config.AutoFarm do
+            CollectTokens()
+            SetSpeed()
+            wait(0.3)
+        end
+    end)
+end
+
+local function AutoConvertHoney()
+    pcall(function()
+        local hive = game.Workspace.Honeycombs:FindFirstChild(LocalPlayer.Name)
+        if hive then
+            TeleportTo(hive.CFrame)
+            wait(3)
+        end
+    end)
+end
+
+local function CollectDispensers()
+    pcall(function()
+        local dispensers = {
+            ["Treat Dispenser"] = CFrame.new(-228, 5, 89),
+            ["Wealth Clock"] = CFrame.new(243, 48, 190),
+            ["Blueberry Dispenser"] = CFrame.new(292, 5, 100),
+            ["Strawberry Dispenser"] = CFrame.new(-296, 21, 440),
+            ["Coconut Dispenser"] = CFrame.new(-255, 72, 459),
+            ["Glue Dispenser"] = CFrame.new(262, 68, -201)
+        }
+        
+        for name, pos in pairs(dispensers) do
+            TeleportTo(pos)
+            wait(1)
+        end
+    end)
+end
+
+local function ActivateAbility(abilityName)
+    pcall(function()
+        game:GetService("ReplicatedStorage").Events.AbilityActivate:FireServer(abilityName)
+    end)
+end
+
+local function AutoAbilityLoop()
+    while Config.AutoAbilities do
+        pcall(function()
+            local abilities = {
+                "Meteor Shower",
+                "Scorching Star",
+                "Coconut Bomb",
+                "Bee Tornado",
+                "Haste",
+                "Blue Extract",
+                "Red Extract"
+            }
+            
+            for _, ability in ipairs(abilities) do
+                if not Config.AutoAbilities then break end
+                ActivateAbility(ability)
+                wait(Config.AbilityCooldown)
+            end
+        end)
+        wait(5)
+    end
+end
+
+local function FarmBoss(bossName)
+    if not Config.AutoBoss then return end
+    
+    pcall(function()
+        local bossPos = BossPositions[bossName]
+        if not bossPos then return end
+        
+        TeleportTo(bossPos)
+        wait(1)
+        
+        local attacking = true
+        spawn(function()
+            while attacking and Config.AutoBoss do
+                game:GetService("ReplicatedStorage").Events.AttackBoss:FireServer()
+                ActivateAbility("Meteor Shower")
+                wait(0.1)
+            end
+        end)
+        
+        wait(60)
+        attacking = false
+    end)
+end
+
+local function MainFarmLoop()
+    while Config.AutoFarm do
+        pcall(function()
+            SetSpeed()
+            
+            for _, field in ipairs(Config.FarmFields) do
+                if not Config.AutoFarm then break end
+                FarmField(field)
+                
+                if Config.AutoConvert then
+                    AutoConvertHoney()
+                end
+                
+                if Config.AutoDispenser then
+                    CollectDispensers()
+                end
+            end
+            
+            if Config.AutoBoss then
+                FarmBoss("Tunnel Bear")
+            end
+        end)
+        wait(1)
+    end
+end
+
+-- ========================================
+-- MOBILE GUI CREATION
+-- ========================================
+
+local function CreateMobileGUI()
+    local ScreenGui = Instance.new("ScreenGui")
+    ScreenGui.Name = "BSSMobileGUI"
+    ScreenGui.ResetOnSpawn = false
+    ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    ScreenGui.IgnoreGuiInset = true
+    
+    if LocalPlayer.PlayerGui:FindFirstChild("BSSMobileGUI") then
+        LocalPlayer.PlayerGui:FindFirstChild("BSSMobileGUI"):Destroy()
+    end
+    
+    ScreenGui.Parent = LocalPlayer.PlayerGui
+    
+    -- Main Frame
+    local MainFrame = Instance.new("Frame")
+    MainFrame.Name = "MainFrame"
+    MainFrame.Size = UDim2.new(0, 360, 0, 520)
+    MainFrame.Position = UDim2.new(0.5, -180, 0.5, -260)
+    MainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+    MainFrame.BorderSizePixel = 0
+    MainFrame.Active = true
+    MainFrame.Draggable = true
+    MainFrame.Parent = ScreenGui
+    
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 16)
+    Corner.Parent = MainFrame
+    
+    -- Shadow Effect
+    local Shadow = Instance.new("ImageLabel")
+    Shadow.Name = "Shadow"
+    Shadow.BackgroundTransparency = 1
+    Shadow.Position = UDim2.new(0, -15, 0, -15)
+    Shadow.Size = UDim2.new(1, 30, 1, 30)
+    Shadow.ZIndex = 0
+    Shadow.Image = "rbxassetid://6014261993"
+    Shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+    Shadow.ImageTransparency = 0.5
+    Shadow.ScaleType = Enum.ScaleType.Slice
+    Shadow.SliceCenter = Rect.new(49, 49, 450, 450)
+    Shadow.Parent = MainFrame
+    
+    -- Title Bar
+    local TitleBar = Instance.new("Frame")
+    TitleBar.Name = "TitleBar"
+    TitleBar.Size = UDim2.new(1, 0, 0, 55)
+    TitleBar.BackgroundColor3 = Color3.fromRGB(255, 200, 50)
+    TitleBar.BorderSizePixel = 0
+    TitleBar.Parent = MainFrame
+    
+    local TitleCorner = Instance.new("UICorner")
+    TitleCorner.CornerRadius = UDim.new(0, 16)
+    TitleCorner.Parent = TitleBar
+    
+    local TitleFix = Instance.new("Frame")
+    TitleFix.Size = UDim2.new(1, 0, 0, 20)
+    TitleFix.Position = UDim2.new(0, 0, 1, -20)
+    TitleFix.BackgroundColor3 = Color3.fromRGB(255, 200, 50)
+    TitleFix.BorderSizePixel = 0
+    TitleFix.Parent = TitleBar
+    
+    -- Title with Icon
+    local TitleText = Instance.new("TextLabel")
+    TitleText.Size = UDim2.new(0.7, 0, 1, 0)
+    TitleText.Position = UDim2.new(0, 15, 0, 0)
+    TitleText.BackgroundTransparency = 1
+    TitleText.Text = "🐝 BSS Mobile v2.0"
+    TitleText.TextColor3 = Color3.fromRGB(30, 30, 30)
+    TitleText.TextSize = 20
+    TitleText.Font = Enum.Font.GothamBold
+    TitleText.TextXAlignment = Enum.TextXAlignment.Left
+    TitleText.Parent = TitleBar
+    
+    -- Close Button
+    local CloseButton = Instance.new("TextButton")
+    CloseButton.Size = UDim2.new(0, 45, 0, 45)
+    CloseButton.Position = UDim2.new(1, -50, 0, 5)
+    CloseButton.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+    CloseButton.Text = "✕"
+    CloseButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    CloseButton.TextSize = 26
+    CloseButton.Font = Enum.Font.GothamBold
+    CloseButton.Parent = TitleBar
+    
+    local CloseCorner = Instance.new("UICorner")
+    CloseCorner.CornerRadius = UDim.new(0, 12)
+    CloseCorner.Parent = CloseButton
+    
+    CloseButton.MouseButton1Click:Connect(function()
+        ScreenGui:Destroy()
+        _G.BSSScriptLoaded = false
+    end)
+    
+    -- Minimize Button
+    local MinimizeButton = Instance.new("TextButton")
+    MinimizeButton.Size = UDim2.new(0, 45, 0, 45)
+    MinimizeButton.Position = UDim2.new(1, -100, 0, 5)
+    MinimizeButton.BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+    MinimizeButton.Text = "−"
+    MinimizeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    MinimizeButton.TextSize = 32
+    MinimizeButton.Font = Enum.Font.GothamBold
+    MinimizeButton.Parent = TitleBar
+    
+    local MinCorner = Instance.new("UICorner")
+    MinCorner.CornerRadius = UDim.new(0, 12)
+    MinCorner.Parent = MinimizeButton
+    
+    local minimized = false
+    
+    MinimizeButton.MouseButton1Click:Connect(function()
+        minimized = not minimized
+        if minimized then
+            MainFrame:TweenSize(UDim2.new(0, 360, 0, 55), "Out", "Quad", 0.3, true)
+            MinimizeButton.Text = "+"
+        else
+            MainFrame:TweenSize(UDim2.new(0, 360, 0, 520), "Out", "Quad", 0.3, true)
+            MinimizeButton.Text = "−"
+        end
+    end)
+    
+    -- Scroll Frame
+    local ScrollFrame = Instance.new("ScrollingFrame")
+    ScrollFrame.Size = UDim2.new(1, -20, 1, -75)
+    ScrollFrame.Position = UDim2.new(0, 10, 0, 65)
+    ScrollFrame.BackgroundTransparency = 1
+    ScrollFrame.ScrollBarThickness = 8
+    ScrollFrame.BorderSizePixel = 0
+    ScrollFrame.ScrollBarImageColor3 = Color3.fromRGB(255, 200, 50)
+    ScrollFrame.Parent = MainFrame
+    
+    local ListLayout = Instance.new("UIListLayout")
+    ListLayout.Padding = UDim.new(0, 12)
+    ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    ListLayout.Parent = ScrollFrame
+    
+    -- Button Creation Function
+    local function CreateToggleButton(name, configKey, emoji)
+        local ButtonFrame = Instance.new("Frame")
+        ButtonFrame.Size = UDim2.new(1, -10, 0, 55)
+        ButtonFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+        ButtonFrame.BorderSizePixel = 0
+        ButtonFrame.Parent = ScrollFrame
+        
+        local BtnCorner = Instance.new("UICorner")
+        BtnCorner.CornerRadius = UDim.new(0, 12)
+        BtnCorner.Parent = ButtonFrame
+        
+        local Button = Instance.new("TextButton")
+        Button.Name = name
+        Button.Size = UDim2.new(1, 0, 1, 0)
+        Button.BackgroundTransparency = 1
+        Button.Text = ""
+        Button.Parent = ButtonFrame
+        
+        local IconLabel = Instance.new("TextLabel")
+        IconLabel.Size = UDim2.new(0, 40, 0, 40)
+        IconLabel.Position = UDim2.new(0, 10, 0.5, -20)
+        IconLabel.BackgroundTransparency = 1
+        IconLabel.Text = emoji
+        IconLabel.TextSize = 28
+        IconLabel.Parent = ButtonFrame
+        
+        local NameLabel = Instance.new("TextLabel")
+        NameLabel.Size = UDim2.new(1, -120, 0, 25)
+        NameLabel.Position = UDim2.new(0, 55, 0, 8)
+        NameLabel.BackgroundTransparency = 1
+        NameLabel.Text = name
+        NameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+        NameLabel.TextSize = 16
+        NameLabel.Font = Enum.Font.GothamBold
+        NameLabel.TextXAlignment = Enum.TextXAlignment.Left
+        NameLabel.Parent = ButtonFrame
+        
+        local StatusLabel = Instance.new("TextLabel")
+        StatusLabel.Size = UDim2.new(1, -120, 0, 20)
+        StatusLabel.Position = UDim2.new(0, 55, 0, 30)
+        StatusLabel.BackgroundTransparency = 1
+        StatusLabel.Text = "Status: OFF"
+        StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+        StatusLabel.TextSize = 12
+        StatusLabel.Font = Enum.Font.Gotham
+        StatusLabel.TextXAlignment = Enum.TextXAlignment.Left
+        StatusLabel.Parent = ButtonFrame
+        
+        local ToggleFrame = Instance.new("Frame")
+        ToggleFrame.Size = UDim2.new(0, 60, 0, 30)
+        ToggleFrame.Position = UDim2.new(1, -70, 0.5, -15)
+        ToggleFrame.BackgroundColor3 = Color3.fromRGB(80, 80, 85)
+        ToggleFrame.BorderSizePixel = 0
+        ToggleFrame.Parent = ButtonFrame
+        
+        local ToggleCorner = Instance.new("UICorner")
+        ToggleCorner.CornerRadius = UDim.new(1, 0)
+        ToggleCorner.Parent = ToggleFrame
+        
+        local ToggleCircle = Instance.new("Frame")
+        ToggleCircle.Size = UDim2.new(0, 24, 0, 24)
+        ToggleCircle.Position = UDim2.new(0, 3, 0.5, -12)
+        ToggleCircle.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        ToggleCircle.BorderSizePixel = 0
+        ToggleCircle.Parent = ToggleFrame
+        
+        local CircleCorner = Instance.new("UICorner")
+        CircleCorner.CornerRadius = UDim.new(1, 0)
+        CircleCorner.Parent = ToggleCircle
+        
+        Button.MouseButton1Click:Connect(function()
+            Config[configKey] = not Config[configKey]
+            
+            if Config[configKey] then
+                StatusLabel.Text = "Status: ON"
+                StatusLabel.TextColor3 = Color3.fromRGB(80, 255, 80)
+                ButtonFrame.BackgroundColor3 = Color3.fromRGB(30, 60, 30)
+                ToggleFrame.BackgroundColor3 = Color3.fromRGB(80, 255, 80)
+                
+                TweenService:Create(ToggleCircle, TweenInfo.new(0.2), {
+                    Position = UDim2.new(1, -27, 0.5, -12)
+                }):Play()
+                
+                if configKey == "AutoFarm" then
+                    spawn(MainFarmLoop)
+                    Notify("🌾 Auto Farm", "Started farming fields", 3)
+                elseif configKey == "AutoAbilities" then
+                    spawn(AutoAbilityLoop)
+                    Notify("⚡ Auto Abilities", "Started ability rotation", 3)
+                elseif configKey == "AutoBoss" then
+                    Notify("⚔️ Auto Boss", "Boss farming enabled", 3)
+                elseif configKey == "AutoConvert" then
+                    Notify("🍯 Auto Convert", "Honey conversion enabled", 3)
+                elseif configKey == "AutoDispenser" then
+                    Notify("🎁 Auto Dispenser", "Dispenser collection enabled", 3)
+                end
+            else
+                StatusLabel.Text = "Status: OFF"
+                StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+                ButtonFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+                ToggleFrame.BackgroundColor3 = Color3.fromRGB(80, 80, 85)
+                
+                TweenService:Create(ToggleCircle, TweenInfo.new(0.2), {
+                    Position = UDim2.new(0, 3, 0.5, -12)
+                }):Play()
+            end
+        end)
+        
+        return ButtonFrame
+    end
+    
+    -- Create Section Label
+    local function CreateSectionLabel(text)
+        local Label = Instance.new("TextLabel")
+        Label.Size = UDim2.new(1, -10, 0, 35)
+        Label.BackgroundTransparency = 1
+        Label.Text = text
+        Label.TextColor3 = Color3.fromRGB(255, 200, 50)
+        Label.TextSize = 18
+        Label.Font = Enum.Font.GothamBold
+        Label.TextXAlignment = Enum.TextXAlignment.Left
+        Label.Parent = ScrollFrame
+        return Label
+    end
+    
+    -- Main Features Section
+    CreateSectionLabel("⚙️ Main Features")
+    CreateToggleButton("Auto Farm", "AutoFarm", "🌾")
+    CreateToggleButton("Auto Collect", "AutoCollect", "💎")
+    CreateToggleButton("Auto Abilities", "AutoAbilities", "⚡")
+    CreateToggleButton("Auto Convert", "AutoConvert", "🍯")
+    CreateToggleButton("Auto Dispenser", "AutoDispenser", "🎁")
+    CreateToggleButton("Auto Boss", "AutoBoss", "⚔️")
+    
+    -- Speed Slider Section
+    CreateSectionLabel("🏃 Speed Settings")
+    
+    local SpeedFrame = Instance.new("Frame")
+    SpeedFrame.Size = UDim2.new(1, -10, 0, 75)
+    SpeedFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+    SpeedFrame.BorderSizePixel = 0
+    SpeedFrame.Parent = ScrollFrame
+    
+    local SpeedFrameCorner = Instance.new("UICorner")
+    SpeedFrameCorner.CornerRadius = UDim.new(0, 12)
+    SpeedFrameCorner.Parent = SpeedFrame
+    
+    local SpeedLabel = Instance.new("TextLabel")
+    SpeedLabel.Size = UDim2.new(1, -20, 0, 30)
+    SpeedLabel.Position = UDim2.new(0, 10, 0, 5)
+    SpeedLabel.BackgroundTransparency = 1
+    SpeedLabel.Text = "Walk Speed: " .. Config.WalkSpeed
+    SpeedLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    SpeedLabel.TextSize = 16
+    SpeedLabel.Font = Enum.Font.GothamBold
+    SpeedLabel.TextXAlignment = Enum.TextXAlignment.Left
+    SpeedLabel.Parent = SpeedFrame
+    
+    local SpeedSlider = Instance.new("Frame")
+    SpeedSlider.Size = UDim2.new(1, -20, 0, 35)
+    SpeedSlider.Position = UDim2.new(0, 10, 0, 35)
+    SpeedSlider.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
+    SpeedSlider.BorderSizePixel = 0
+    SpeedSlider.Parent = SpeedFrame
+    
+    local SliderCorner = Instance.new("UICorner")
+    SliderCorner.CornerRadius = UDim.new(0, 10)
+    SliderCorner.Parent = SpeedSlider
+    
+    local SliderFill = Instance.new("Frame")
+    SliderFill.Size = UDim2.new((Config.WalkSpeed - 16) / 184, 0, 1, 0)
+    SliderFill.BackgroundColor3 = Color3.fromRGB(255, 200, 50)
+    SliderFill.BorderSizePixel = 0
+    SliderFill.Parent = SpeedSlider
+    
+    local FillCorner = Instance.new("UICorner")
+    FillCorner.CornerRadius = UDim.new(0, 10)
+    FillCorner.Parent = SliderFill
+    
+    local SliderButton = Instance.new("TextButton")
+    SliderButton.Size = UDim2.new(0, 30, 0, 30)
+    SliderButton.Position = UDim2.new((Config.WalkSpeed - 16) / 184, -15, 0.5, -15)
+    SliderButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    SliderButton.BorderSizePixel = 0
+    SliderButton.Text = ""
+    SliderButton.Parent = SpeedSlider
+    
+    local SliderBtnCorner = Instance.new("UICorner")
+    SliderBtnCorner.CornerRadius = UDim.new(1, 0)
+    SliderBtnCorner.Parent = SliderButton
+    
+    local dragging = false
+    
+    SliderButton.MouseButton1Down:Connect(function()
+        dragging = true
+    end)
+    
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or 
+           input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or 
+                        input.UserInputType == Enum.UserInputType.Touch) then
+            local mousePos = input.Position.X
+            local sliderPos = SpeedSlider.AbsolutePosition.X
+            local sliderSize = SpeedSlider.AbsoluteSize.X
+            
+            local relativePos = math.clamp((mousePos - sliderPos) / sliderSize, 0, 1)
+            
+            Config.WalkSpeed = math.floor(16 + (relativePos * 184))
+            SliderButton.Position = UDim2.new(relativePos, -15, 0.5, -15)
+            SliderFill.Size = UDim2.new(relativePos, 0, 1, 0)
+            SpeedLabel.Text = "Walk Speed: " .. Config.WalkSpeed
+            SetSpeed()
+        end
+    end)
+    
+    -- Farm Time Slider
+    local TimeFrame = Instance.new("Frame")
+    TimeFrame.Size = UDim2.new(1, -10, 0, 75)
+    TimeFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+    TimeFrame.BorderSizePixel = 0
+    TimeFrame.Parent = ScrollFrame
+    
+    local TimeFrameCorner = Instance.new("UICorner")
+    TimeFrameCorner.CornerRadius = UDim.new(0, 12)
+    TimeFrameCorner.Parent = TimeFrame
+    
+    local TimeLabel = Instance.new("TextLabel")
+    TimeLabel.Size = UDim2.new(1, -20, 0, 30)
+    TimeLabel.Position = UDim2.new(0, 10, 0, 5)
+    TimeLabel.BackgroundTransparency = 1
+    TimeLabel.Text = "Farm Time: " .. Config.FarmTime .. "s"
+    TimeLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    TimeLabel.TextSize = 16
+    TimeLabel.Font = Enum.Font.GothamBold
+    TimeLabel.TextXAlignment = Enum.TextXAlignment.Left
+    TimeLabel.Parent = TimeFrame
+    
+    local TimeSlider = Instance.new("Frame")
+    TimeSlider.Size = UDim2.new(1, -20, 0, 35)
+    TimeSlider.Position = UDim2.new(0, 10, 0, 35)
+    TimeSlider.BackgroundColor3 = Color3.fromRGB(60, 60, 65)
+    TimeSlider.BorderSizePixel = 0
+    TimeSlider.Parent = TimeFrame
+    
+    local TimeSliderCorner = Instance.new("UICorner")
+    TimeSliderCorner.CornerRadius = UDim.new(0, 10)
+    TimeSliderCorner.Parent = TimeSlider
+    
+    local TimeFill = Instance.new("Frame")
+    TimeFill.Size = UDim2.new((Config.FarmTime - 10) / 110, 0, 1, 0)
+    TimeFill.BackgroundColor3 = Color3.fromRGB(100, 150, 255)
+    TimeFill.BorderSizePixel = 0
+    TimeFill.Parent = TimeSlider
+    
+    local TimeFillCorner = Instance.new("UICorner")
+    TimeFillCorner.CornerRadius = UDim.new(0, 10)
+    TimeFillCorner.Parent = TimeFill
+    
+    local TimeSliderButton = Instance.new("TextButton")
+    TimeSliderButton.Size = UDim2.new(0, 30, 0, 30)
+    TimeSliderButton.Position = UDim2.new((Config.FarmTime - 10) / 110, -15, 0.5, -15)
+    TimeSliderButton.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    TimeSliderButton.BorderSizePixel = 0
+    TimeSliderButton.Text = ""
+    TimeSliderButton.Parent = TimeSlider
+    
+    local TimeSliderBtnCorner = Instance.new("UICorner")
+    TimeSliderBtnCorner.CornerRadius = UDim.new(1, 0)
+    TimeSliderBtnCorner.Parent = TimeSliderButton
+    
+    local timeDragging = false
+    
+    TimeSliderButton.MouseButton1Down:Connect(function()
+        timeDragging = true
+    end)
+    
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or 
+           input.UserInputType == Enum.UserInputType.Touch then
+            timeDragging = false
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if timeDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or 
+                            input.UserInputType == Enum.UserInputType.Touch) then
+            local mousePos = input.Position.X
+            local sliderPos = TimeSlider.AbsolutePosition.X
+            local sliderSize = TimeSlider.AbsoluteSize.X
+            
+            local relativePos = math.clamp((mousePos - sliderPos) / sliderSize, 0, 1)
+            
+            Config.FarmTime = math.floor(10 + (relativePos * 110))
+            TimeSliderButton.Position = UDim2.new(relativePos, -15, 0.5, -15)
+            TimeFill.Size = UDim2.new(relativePos, 0, 1, 0)
+            TimeLabel.Text = "Farm Time: " .. Config.FarmTime .. "s"
+        end
+    end)
+    
+    -- Quick Actions Section
+    CreateSectionLabel("⚡ Quick Actions")
+    
+    local function CreateActionButton(text, emoji, color, callback)
+        local ActionBtn = Instance.new("TextButton")
+        ActionBtn.Size = UDim2.new(1, -10, 0, 50)
+        ActionBtn.BackgroundColor3 = color
+        ActionBtn.BorderSizePixel = 0
+        ActionBtn.Text = emoji .. "  " .. text
+        ActionBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        ActionBtn.TextSize = 16
+        ActionBtn.Font = Enum.Font.GothamBold
+        ActionBtn.Parent = ScrollFrame
+        
+        local ActionCorner = Instance.new("UICorner")
+        ActionCorner.CornerRadius = UDim.new(0, 12)
+        ActionCorner.Parent = ActionBtn
+        
+        ActionBtn.MouseButton1Click:Connect(callback)
+        
+        return ActionBtn
+    end
+    
+    CreateActionButton("Convert Honey", "🍯", Color3.fromRGB(255, 170, 0), function()
+        AutoConvertHoney()
+        Notify("🍯 Converting", "Going to hive...", 2)
+    end)
+    
+    CreateActionButton("Execute Combo", "💥", Color3.fromRGB(255, 80, 80), function()
+        spawn(function()
+            pcall(function()
+                ActivateAbility("Meteor Shower")
+                wait(0.5)
+                ActivateAbility("Scorching Star")
+                wait(0.5)
+                ActivateAbility("Coconut Bomb")
+                wait(0.5)
+                ActivateAbility("Bee Tornado")
+            end)
+        end)
+        Notify("💥 Combo", "Executing abilities!", 2)
+    end)
+    
+    CreateActionButton("Collect Dispensers", "🎁", Color3.fromRGB(150, 80, 255), function()
+        spawn(CollectDispensers)
+        Notify("🎁 Dispensers", "Collecting all dispensers...", 3)
+    end)
+    
+    -- Teleport Section
+    CreateSectionLabel("📍 Quick Teleport")
+    
+    local teleportLocations = {
+        {name = "Sunflower Field", pos = FieldPositions["Sunflower Field"]},
+        {name = "Blue Flower Field", pos = FieldPositions["Blue Flower Field"]},
+        {name = "Clover Field", pos = FieldPositions["Clover Field"]},
+        {name = "Spider Field", pos = FieldPositions["Spider Field"]},
+        {name = "Rose Field", pos = FieldPositions["Rose Field"]},
+        {name = "Mountain Top Field", pos = FieldPositions["Mountain Top Field"]},
+        {name = "Coconut Field", pos = FieldPositions["Coconut Field"]},
+        {name = "Pepper Patch", pos = FieldPositions["Pepper Patch"]},
+    }
+    
+    for _, location in ipairs(teleportLocations) do
+        local TpBtn = Instance.new("TextButton")
+        TpBtn.Size = UDim2.new(1, -10, 0, 45)
+        TpBtn.BackgroundColor3 = Color3.fromRGB(70, 130, 180)
+        TpBtn.BorderSizePixel = 0
+        TpBtn.Text = "→  " .. location.name
+        TpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        TpBtn.TextSize = 14
+        Tp
